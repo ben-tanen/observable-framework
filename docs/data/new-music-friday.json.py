@@ -182,6 +182,24 @@ def get_artist_recent_albums_v2(artist_id, artist_name, date_since, limit = 10, 
 			offset += limit
 	return albums
 
+def get_artist_recent_tracks(artist_id, artist_name, date_since, limit = 10, max_pages = 3, albums = None, artists = None):
+	# album search only matches album-level artists; track search also catches features on others' releases
+	# (tag:new doesn't work for tracks, so filter by year + release_date; results are relevance-sorted, so cap pages)
+	albums = {} if albums is None else albums
+	artists = {} if artists is None else artists
+	search_name = artist_name.replace('"', "")
+	years = f"{date_since[:4]}-{datetime.today().year}"
+	for page in range(max_pages):
+		offset = page * limit
+		print(f"Fetching year:{years} tracks for artist {artist_name} ({artist_id}), offset {offset}", file = sys.stderr)
+		result = call_spotify(sp.search, q = f'artist:"{search_name}" year:{years}', type = "track", limit = limit, offset = offset)
+		for track in result["tracks"]["items"]:
+			if artist_id in [a["id"] for a in track["artists"]] and track["album"]["release_date"] >= date_since:
+				albums = add_album(track["album"], albums, artists, artist_id)
+		if not result["tracks"]["next"]:
+			break
+	return albums
+
 def should_check(artist):
 	# followed, or top 200 long-term / top 100 medium-term / top 100 short-term
 	rank = lambda term: artist.get(term) or float("inf")
@@ -194,6 +212,7 @@ def get_recent_albums(artists, date_since, limit = None):
 		artist_name = artists[artist_id]["name"]
 		try:
 			albums = get_artist_recent_albums_v2(artist_id, artist_name, date_since, albums = albums, artists = artists)
+			albums = get_artist_recent_tracks(artist_id, artist_name, date_since, albums = albums, artists = artists)
 		except QuotaExceeded as e:
 			# keep what we have rather than failing the whole site build
 			print(f"Stopping after {i} of {len(artist_ids)} artists: {e}", file = sys.stderr)
@@ -216,7 +235,12 @@ def release_week(release_date):
 def build_output(albums, artists, date_since, artists_checked, partial):
 	releases = []
 	for album in albums.values():
-		matched = [a["id"] for a in album["artists"] if a["id"] in artists]
+		# artists we searched for that aren't album-level artists (features found via track search)
+		credit_ids = [a["id"] for a in album["artists"]]
+		featured = [i.split(":")[-1] for i in album["album_src"] if i.split(":")[-1] not in credit_ids]
+		featured = list(dict.fromkeys(featured))
+		album_artists = album["artists"] + [{ "id": i, "name": artists[i]["name"] } for i in featured]
+		matched = [a["id"] for a in album_artists if a["id"] in artists]
 		if not matched:
 			continue
 		# stable sort keeps release credit order as the final tie-break
@@ -231,7 +255,7 @@ def build_output(albums, artists, date_since, artists_checked, partial):
 			"album_url": album["album_url"],
 			"artwork_url": album["artwork_url"],
 			"artwork_thumb_url": album["artwork_thumb_url"],
-			"artists": album["artists"],
+			"artists": album_artists,
 			"matched_artist_ids": matched,
 			"primary_artist_id": primary,
 		})
