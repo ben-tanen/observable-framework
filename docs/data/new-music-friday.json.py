@@ -209,9 +209,9 @@ def artist_priority(artist):
 	return (-pills, best_rank)
 
 def release_week(release_date):
-	# Friday that starts the release's week (releases land on Fridays)
+	# Friday that ends the release's week (Sat-Fri, labeled by the Friday on or after the release)
 	d = datetime.strptime(release_date, "%Y-%m-%d")
-	return (d - timedelta(days = (d.weekday() - 4) % 7)).strftime("%Y-%m-%d")
+	return (d + timedelta(days = (4 - d.weekday()) % 7)).strftime("%Y-%m-%d")
 
 def build_output(albums, artists, date_since, artists_checked, partial):
 	releases = []

@@ -92,7 +92,7 @@ const filtered = releases.filter((r) =>
 );
 const filteredArtistIds = new Set(filtered.map((r) => r.primary_artist_id));
 
-// current release week: the Friday on or before today (matches the loader's release_week)
+// current release week: the most recent Friday on or before today; weeks run Sat-Fri and are labeled by their ending Friday (matches the loader's release_week)
 const today = new Date();
 const thisWeek = d3.timeFormat("%Y-%m-%d")(d3.timeDay.offset(today, -((today.getDay() + 2) % 7)));
 const thisWeekCount = filtered.filter((r) => r.release_week === thisWeek).length;
@@ -107,7 +107,7 @@ const thisWeekCount = filtered.filter((r) => r.release_week === thisWeek).length
   <div class="card">
     <h2>New releases (this week)</h2>
     <span class="big">${thisWeekCount}</span>
-    <div class="muted">since ${fmtDay(parseDate(thisWeek))}</div>
+    <div class="muted">${fmtDay(d3.timeDay.offset(parseDate(thisWeek), -6))} – ${fmtDay(parseDate(thisWeek))}</div>
   </div>
   <div class="card">
     <h2>New releases (total)</h2>
