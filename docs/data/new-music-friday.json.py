@@ -235,7 +235,12 @@ def release_week(release_date):
 def build_output(albums, artists, date_since, artists_checked, partial):
 	releases = []
 	for album in albums.values():
-		matched = [a["id"] for a in album["artists"] if a["id"] in artists]
+		# artists we searched for that aren't album-level artists (features found via track search)
+		credit_ids = [a["id"] for a in album["artists"]]
+		featured = [i.split(":")[-1] for i in album["album_src"] if i.split(":")[-1] not in credit_ids]
+		featured = list(dict.fromkeys(featured))
+		album_artists = album["artists"] + [{ "id": i, "name": artists[i]["name"] } for i in featured]
+		matched = [a["id"] for a in album_artists if a["id"] in artists]
 		if not matched:
 			continue
 		# stable sort keeps release credit order as the final tie-break
@@ -250,7 +255,7 @@ def build_output(albums, artists, date_since, artists_checked, partial):
 			"album_url": album["album_url"],
 			"artwork_url": album["artwork_url"],
 			"artwork_thumb_url": album["artwork_thumb_url"],
-			"artists": album["artists"],
+			"artists": album_artists,
 			"matched_artist_ids": matched,
 			"primary_artist_id": primary,
 		})
